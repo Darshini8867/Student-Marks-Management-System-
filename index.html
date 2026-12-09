@@ -114,7 +114,8 @@
     <div class="card">
         <h2>Add Student Details</h2>
 
-        <input type="number" id="roll" placeholder="Enter Roll Number">
+       
+        <input type="text" id="roll" placeholder="Enter Roll Number">
         <input type="text" id="name" placeholder="Enter Student Name">
         <input type="number" id="marks" placeholder="Enter Marks (0-100)" min="0" max="100">
 
@@ -124,8 +125,7 @@
     <div class="card">
         <h2>Search Student</h2>
 
-        <input type="number" id="searchRoll" placeholder="Enter Roll Number">
-
+        <input type="text" id="searchRoll" placeholder="Enter Roll Number">
         <button onclick="searchStudent()">Search</button>
         <button onclick="displayStudents()">Show All</button>
 
@@ -186,28 +186,29 @@ function getGrade(marks) {
 
 function addStudent() {
 
-    let roll = Number(document.getElementById("roll").value);
+    let roll = document.getElementById("roll").value.trim().toUpperCase();
     let name = document.getElementById("name").value.trim();
-    let marks = Number(document.getElementById("marks").value);
+    let marksValue = document.getElementById("marks").value;
 
-    if (!document.getElementById("roll").value ||
-        !name ||
-        document.getElementById("marks").value === "") {
+    if (roll === "" || name === "" || marksValue === "") {
         alert("Please fill all fields!");
         return;
     }
 
-    if (!Number.isInteger(roll) || roll <= 0) {
-        alert("Enter a valid roll number!");
+    if (!/^[A-Z0-9]+$/.test(roll)) {
+        alert("Roll Number must contain alphabets and numbers only!");
         return;
     }
+
+    let marks = Number(marksValue);
 
     if (!Number.isFinite(marks) || marks < 0 || marks > 100) {
         alert("Marks must be between 0 and 100!");
         return;
     }
 
-    if (editRoll === null) {
+    
+   if (editRoll === null) {
 
         if (students.some(s => s.roll === roll)) {
             alert("Roll number already exists!");
@@ -259,10 +260,10 @@ function displayStudents() {
                 <td>${getGrade(s.marks)}</td>
                 <td>
                     <button class="edit"
-                    onclick="editStudent(${s.roll})">Edit</button>
+                   onclick="editStudent('${s.roll}')">Edit</button>
 
                     <button class="delete"
-                    onclick="deleteStudent(${s.roll})">Delete</button>
+                    onclick="deleteStudent('${s.roll}')">Delete</button>
                 </td>
             </tr>
         `;
@@ -293,9 +294,9 @@ function escapeHTML(value) {
 
 function searchStudent() {
 
-    let roll = Number(document.getElementById("searchRoll").value);
-
-    if (!document.getElementById("searchRoll").value) {
+    
+let roll = document.getElementById("searchRoll").value.trim().toUpperCase();
+   if (!roll) { 
         alert("Enter a roll number!");
         return;
     }
