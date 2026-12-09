@@ -1,1 +1,356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Marks Management System</title>
 
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            background: #f1f5f9;
+            margin: 0;
+        }
+
+        header {
+            background: #243b64;
+            color: white;
+            text-align: center;
+            padding: 25px;
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: 25px auto;
+            padding: 15px;
+        }
+
+        .card {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 8px #ccc;
+        }
+
+        input {
+            width: 100%;
+            padding: 12px;
+            margin: 8px 0;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+        }
+
+        button {
+            background: #243b64;
+            color: white;
+            border: none;
+            padding: 11px 18px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 5px;
+        }
+
+        button:hover {
+            background: #42669e;
+        }
+
+        .delete {
+            background: #dc3545;
+        }
+
+        .edit {
+            background: #198754;
+        }
+
+        .table-container {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            background: white;
+        }
+
+        th, td {
+            padding: 12px;
+            border: 1px solid #ddd;
+            text-align: center;
+        }
+
+        th {
+            background: #243b64;
+            color: white;
+        }
+
+        .summary {
+            font-weight: bold;
+            color: #243b64;
+        }
+
+        footer {
+            text-align: center;
+            background: #243b64;
+            color: white;
+            padding: 15px;
+        }
+    </style>
+</head>
+
+<body>
+
+<header>
+    <h1>Student Marks Management System</h1>
+    <p>Manage Student Academic Records Easily</p>
+</header>
+
+<div class="container">
+
+    <div class="card">
+        <h2>Add Student Details</h2>
+
+        <input type="number" id="roll" placeholder="Enter Roll Number">
+        <input type="text" id="name" placeholder="Enter Student Name">
+        <input type="number" id="marks" placeholder="Enter Marks (0-100)" min="0" max="100">
+
+        <button onclick="addStudent()">Add Student</button>
+    </div>
+
+    <div class="card">
+        <h2>Search Student</h2>
+
+        <input type="number" id="searchRoll" placeholder="Enter Roll Number">
+
+        <button onclick="searchStudent()">Search</button>
+        <button onclick="displayStudents()">Show All</button>
+
+        <p id="searchResult"></p>
+    </div>
+
+    <div class="card">
+        <h2>Student Records</h2>
+
+        <div class="table-container">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Roll Number</th>
+                        <th>Name</th>
+                        <th>Marks</th>
+                        <th>Grade</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+
+                <tbody id="studentTable"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>Marks Summary</h2>
+
+        <p class="summary" id="total">Total Marks: 0</p>
+        <p class="summary" id="average">Average Marks: 0</p>
+        <p class="summary" id="count">Total Students: 0</p>
+    </div>
+
+</div>
+
+<footer>
+    <p>Student Marks Management System | 2026</p>
+</footer>
+
+<script>
+
+let students = JSON.parse(localStorage.getItem("students") || "[]");
+let editRoll = null;
+
+function saveData() {
+    localStorage.setItem("students", JSON.stringify(students));
+}
+
+function getGrade(marks) {
+    if (marks >= 90) return "A+";
+    if (marks >= 80) return "A";
+    if (marks >= 70) return "B";
+    if (marks >= 60) return "C";
+    if (marks >= 50) return "D";
+    return "F";
+}
+
+function addStudent() {
+
+    let roll = Number(document.getElementById("roll").value);
+    let name = document.getElementById("name").value.trim();
+    let marks = Number(document.getElementById("marks").value);
+
+    if (!document.getElementById("roll").value ||
+        !name ||
+        document.getElementById("marks").value === "") {
+        alert("Please fill all fields!");
+        return;
+    }
+
+    if (!Number.isInteger(roll) || roll <= 0) {
+        alert("Enter a valid roll number!");
+        return;
+    }
+
+    if (!Number.isFinite(marks) || marks < 0 || marks > 100) {
+        alert("Marks must be between 0 and 100!");
+        return;
+    }
+
+    if (editRoll === null) {
+
+        if (students.some(s => s.roll === roll)) {
+            alert("Roll number already exists!");
+            return;
+        }
+
+        students.push({roll, name, marks});
+        alert("Student added successfully!");
+
+    } else {
+
+        if (roll !== editRoll &&
+            students.some(s => s.roll === roll)) {
+            alert("Roll number already exists!");
+            return;
+        }
+
+        let index = students.findIndex(s => s.roll === editRoll);
+
+        if (index !== -1) {
+            students[index] = {roll, name, marks};
+        }
+
+        editRoll = null;
+        document.querySelector(".card button").innerText = "Add Student";
+        alert("Student updated successfully!");
+    }
+
+    saveData();
+    displayStudents();
+
+    document.getElementById("roll").value = "";
+    document.getElementById("name").value = "";
+    document.getElementById("marks").value = "";
+}
+
+function displayStudents() {
+
+    let table = document.getElementById("studentTable");
+    table.innerHTML = "";
+
+    students.forEach(s => {
+
+        table.innerHTML += `
+            <tr>
+                <td>${s.roll}</td>
+                <td>${escapeHTML(s.name)}</td>
+                <td>${s.marks}</td>
+                <td>${getGrade(s.marks)}</td>
+                <td>
+                    <button class="edit"
+                    onclick="editStudent(${s.roll})">Edit</button>
+
+                    <button class="delete"
+                    onclick="deleteStudent(${s.roll})">Delete</button>
+                </td>
+            </tr>
+        `;
+    });
+
+    let total = students.reduce((sum, s) => sum + s.marks, 0);
+
+    document.getElementById("total").innerText =
+        "Total Marks: " + total;
+
+    document.getElementById("average").innerText =
+        "Average Marks: " +
+        (students.length ? (total / students.length).toFixed(2) : 0);
+
+    document.getElementById("count").innerText =
+        "Total Students: " + students.length;
+}
+
+function escapeHTML(value) {
+    return String(value).replace(/[&<>"']/g, char => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+    })[char]);
+}
+
+function searchStudent() {
+
+    let roll = Number(document.getElementById("searchRoll").value);
+
+    if (!document.getElementById("searchRoll").value) {
+        alert("Enter a roll number!");
+        return;
+    }
+
+    let student = students.find(s => s.roll === roll);
+
+    let result = document.getElementById("searchResult");
+
+    if (student) {
+
+        result.innerHTML = `
+            <b>Student Found!</b><br>
+            Name: ${escapeHTML(student.name)}<br>
+            Roll Number: ${student.roll}<br>
+            Marks: ${student.marks}<br>
+            Grade: ${getGrade(student.marks)}
+        `;
+
+    } else {
+        result.innerText = "Student not found!";
+    }
+}
+
+function editStudent(roll) {
+
+    let student = students.find(s => s.roll === roll);
+
+    if (student) {
+
+        document.getElementById("roll").value = student.roll;
+        document.getElementById("name").value = student.name;
+        document.getElementById("marks").value = student.marks;
+
+        editRoll = roll;
+
+        document.querySelector(".card button").innerText = "Update Student";
+    }
+}
+
+function deleteStudent(roll) {
+
+    if (confirm("Are you sure you want to delete this student?")) {
+
+        students = students.filter(s => s.roll !== roll);
+
+        saveData();
+        displayStudents();
+
+        alert("Student deleted successfully!");
+    }
+}
+
+displayStudents();
+
+</script>
+
+</body>
+</html>
