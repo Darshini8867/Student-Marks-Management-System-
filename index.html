@@ -219,25 +219,7 @@ footer {
     </div>
 
 
-    <!-- MARKS SUMMARY -->
-
-    <div class="card">
-
-        <h2>Marks Summary</h2>
-
-        <p class="summary" id="total">
-            Total Marks: 0
-        </p>
-
-        <p class="summary" id="average">
-            Average Marks: 0
-        </p>
-
-        <p class="summary" id="count">
-            Total Students: 0
-        </p>
-
-    </div>
+   
 
 </div>
 
@@ -825,23 +807,6 @@ function displayStudents() {
 
     });
 
-
-    let grandTotal = students.reduce(
-        (sum, s) => sum + getTotal(s.marks),
-        0
-    );
-
-    document.getElementById("total").innerText =
-        "Total Marks of All Students: " + grandTotal;
-
-    document.getElementById("average").innerText =
-        "Average Total Marks per Student: " +
-        (students.length
-            ? (grandTotal / students.length).toFixed(2)
-            : 0);
-
-    document.getElementById("count").innerText =
-        "Total Students: " + students.length;
 
     saveData();
 
