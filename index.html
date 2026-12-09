@@ -74,7 +74,7 @@ button:hover {
 
 table {
     width: 100%;
-    min-width: 1000px;
+    min-width: 950px;
     border-collapse: collapse;
     background: white;
 }
@@ -95,16 +95,15 @@ th {
     color: #243b64;
 }
 
-.subject-grid {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 10px;
-}
-
-.subject-box {
+.subject-item {
     background: #f1f5f9;
     padding: 10px;
-    border-radius: 5px;
+    margin: 10px 0;
+    border-radius: 6px;
+}
+
+.subject-item input {
+    margin-bottom: 5px;
 }
 
 footer {
@@ -115,8 +114,8 @@ footer {
 }
 
 @media(max-width:600px) {
-    .subject-grid {
-        grid-template-columns: 1fr;
+    .card {
+        padding: 14px;
     }
 }
 </style>
@@ -131,20 +130,28 @@ footer {
 
 <div class="container">
 
-    <!-- SUBJECT SETTINGS -->
+    <!-- SUBJECT MANAGEMENT -->
 
     <div class="card">
-        <h2>Manage Subject Names</h2>
 
-        <p>Enter or change the six subject names.</p>
+        <h2>Subject Management</h2>
 
-        <div class="subject-grid" id="subjectInputs"></div>
+        <p>Add, rename or delete subjects whenever required.</p>
 
-        <button onclick="saveSubjects()">Save Subject Names</button>
+        <div id="subjectList"></div>
+
+        <button onclick="addSubject()">
+            + Add Subject
+        </button>
+
+        <button onclick="saveSubjects()">
+            Save Subject Names
+        </button>
+
     </div>
 
 
-    <!-- ADD STUDENT -->
+    <!-- STUDENT DETAILS -->
 
     <div class="card">
 
@@ -162,6 +169,10 @@ footer {
 
         <button id="submitButton" onclick="addStudent()">
             Add Student
+        </button>
+
+        <button onclick="clearForm()">
+            Clear Form
         </button>
 
     </div>
@@ -237,14 +248,14 @@ footer {
 
 <script>
 
-// LOAD SUBJECT NAMES
+// ==================================
+// LOAD DATA
+// ==================================
 
 let subjects = JSON.parse(
     localStorage.getItem("subjects") ||
     '["Mathematics","Data Structures","Java","Digital Electronics","Statistics","Computer Networks"]'
 );
-
-// LOAD STUDENT RECORDS
 
 let students = JSON.parse(
     localStorage.getItem("students") || "[]"
@@ -253,66 +264,203 @@ let students = JSON.parse(
 let editRoll = null;
 
 
-// SUPPORT OLD ONE-SUBJECT RECORDS
+// SUPPORT OLD STUDENT RECORDS
 
-students = students.map(s => ({
-    ...s,
-    marks: Array.isArray(s.marks)
+students = students.map(s => {
+
+    let oldMarks = Array.isArray(s.marks)
         ? s.marks
-        : [Number(s.marks) || 0, 0, 0, 0, 0, 0]
-}));
+        : [Number(s.marks) || 0];
+
+    let marks = subjects.map((_, i) =>
+        Number(oldMarks[i]) || 0
+    );
+
+    return {
+        roll: s.roll,
+        name: s.name,
+        marks: marks
+    };
+
+});
 
 
+// ==================================
 // SAVE DATA
+// ==================================
 
 function saveData() {
-
-    localStorage.setItem(
-        "students",
-        JSON.stringify(students)
-    );
 
     localStorage.setItem(
         "subjects",
         JSON.stringify(subjects)
     );
 
+    localStorage.setItem(
+        "students",
+        JSON.stringify(students)
+    );
+
 }
 
 
-// DISPLAY SUBJECT NAME INPUTS
+// ==================================
+// ESCAPE HTML
+// ==================================
 
-function displaySubjectInputs() {
+function escapeHTML(value) {
 
-    let container = document.getElementById("subjectInputs");
+    return String(value).replace(/[&<>"']/g, char => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+    })[char]);
+
+}
+
+
+// ==================================
+// DISPLAY SUBJECTS
+// ==================================
+
+function displaySubjects() {
+
+    let container = document.getElementById("subjectList");
 
     container.innerHTML = "";
 
-    for (let i = 0; i < 6; i++) {
+    subjects.forEach((subject, index) => {
 
         container.innerHTML += `
-            <div class="subject-box">
-                <label>Subject ${i + 1} Name</label>
+
+            <div class="subject-item">
+
+                <label>
+                    Subject ${index + 1}
+                </label>
 
                 <input type="text"
-                id="subject${i}"
-                value="${escapeHTML(subjects[i])}"
+                id="subject${index}"
+                value="${escapeHTML(subject)}"
                 placeholder="Enter Subject Name">
+
+                <button class="delete"
+                onclick="deleteSubject(${index})">
+                    Delete Subject
+                </button>
+
             </div>
+
         `;
 
-    }
+    });
 
 }
 
 
-// SAVE SUBJECT NAMES
+// ==================================
+// ADD SUBJECT
+// ==================================
+
+function addSubject() {
+
+    let subjectName = prompt("Enter New Subject Name:");
+
+    if (subjectName === null) {
+        return;
+    }
+
+    subjectName = subjectName.trim();
+
+    if (subjectName === "") {
+
+        alert("Subject name cannot be empty!");
+        return;
+
+    }
+
+    if (subjects.some(s =>
+        s.toLowerCase() === subjectName.toLowerCase()
+    )) {
+
+        alert("This subject already exists!");
+        return;
+
+    }
+
+    subjects.push(subjectName);
+
+    // Existing students receive zero
+    // marks for the newly added subject.
+
+    students.forEach(student => {
+        student.marks.push(0);
+    });
+
+    saveData();
+
+    displaySubjects();
+    displayMarksInputs();
+    displayStudents();
+
+    alert("Subject added successfully!");
+
+}
+
+
+// ==================================
+// DELETE SUBJECT
+// ==================================
+
+function deleteSubject(index) {
+
+    if (subjects.length <= 1) {
+
+        alert("At least one subject is required!");
+        return;
+
+    }
+
+    let confirmDelete = confirm(
+        "Are you sure you want to delete " +
+        subjects[index] +
+        "? Its marks will also be deleted for all students."
+    );
+
+    if (!confirmDelete) {
+        return;
+    }
+
+    subjects.splice(index, 1);
+
+    students.forEach(student => {
+
+        student.marks.splice(index, 1);
+
+    });
+
+    saveData();
+
+    displaySubjects();
+    displayMarksInputs();
+    displayStudents();
+
+    alert("Subject deleted successfully!");
+
+}
+
+
+// ==================================
+// SAVE / RENAME SUBJECTS
+// ==================================
 
 function saveSubjects() {
 
     let newSubjects = [];
 
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < subjects.length; i++) {
 
         let value = document.getElementById(
             "subject" + i
@@ -320,7 +468,16 @@ function saveSubjects() {
 
         if (value === "") {
 
-            alert("Please enter all six subject names!");
+            alert("Please enter all subject names!");
+            return;
+
+        }
+
+        if (newSubjects.some(s =>
+            s.toLowerCase() === value.toLowerCase()
+        )) {
+
+            alert("Duplicate subject names are not allowed!");
             return;
 
         }
@@ -333,6 +490,7 @@ function saveSubjects() {
 
     saveData();
 
+    displaySubjects();
     displayMarksInputs();
     displayStudents();
 
@@ -341,7 +499,9 @@ function saveSubjects() {
 }
 
 
+// ==================================
 // DISPLAY MARKS INPUTS
+// ==================================
 
 function displayMarksInputs() {
 
@@ -349,25 +509,31 @@ function displayMarksInputs() {
 
     container.innerHTML = "";
 
-    for (let i = 0; i < 6; i++) {
+    subjects.forEach((subject, index) => {
 
         container.innerHTML += `
-            <label>${escapeHTML(subjects[i])} Marks (0-100)</label>
+
+            <label>
+                ${escapeHTML(subject)} Marks (0-100)
+            </label>
 
             <input type="number"
-            id="mark${i}"
-            placeholder="Enter ${escapeHTML(subjects[i])} Marks"
+            id="mark${index}"
+            placeholder="Enter ${escapeHTML(subject)} Marks"
             min="0"
             max="100"
             step="any">
+
         `;
 
-    }
+    });
 
 }
 
 
-// TOTAL MARKS
+// ==================================
+// CALCULATE TOTAL
+// ==================================
 
 function getTotal(marks) {
 
@@ -379,16 +545,37 @@ function getTotal(marks) {
 }
 
 
-// PERCENTAGE
+// ==================================
+// CALCULATE PERCENTAGE
+// ==================================
 
 function getPercentage(marks) {
 
-    return (getTotal(marks) / 600) * 100;
+    let maximum = subjects.length * 100;
+
+    return maximum
+        ? (getTotal(marks) / maximum) * 100
+        : 0;
 
 }
 
 
-// GRADE
+// ==================================
+// CALCULATE AVERAGE
+// ==================================
+
+function getAverage(marks) {
+
+    return marks.length
+        ? getTotal(marks) / marks.length
+        : 0;
+
+}
+
+
+// ==================================
+// CALCULATE GRADE
+// ==================================
 
 function getGrade(marks) {
 
@@ -405,8 +592,9 @@ function getGrade(marks) {
 }
 
 
+// ==================================
 // PASS OR FAIL
-// Each subject requires at least 35 marks.
+// ==================================
 
 function getResult(marks) {
 
@@ -417,7 +605,9 @@ function getResult(marks) {
 }
 
 
-// ADD OR UPDATE STUDENT
+// ==================================
+// ADD / UPDATE STUDENT
+// ==================================
 
 function addStudent() {
 
@@ -427,24 +617,23 @@ function addStudent() {
     let name = document.getElementById("name")
         .value.trim();
 
-    let marks = [];
-
     if (roll === "" || name === "") {
 
-        alert("Please enter roll number and student name!");
+        alert("Please fill all student details!");
         return;
 
     }
 
     if (!/^[A-Z0-9]+$/.test(roll)) {
 
-        alert("Roll Number must contain alphabets and numbers only!");
+        alert("Roll number must contain alphabets and numbers only!");
         return;
 
     }
 
+    let marks = [];
 
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < subjects.length; i++) {
 
         let value = document.getElementById(
             "mark" + i
@@ -452,7 +641,7 @@ function addStudent() {
 
         if (value === "") {
 
-            alert("Please enter marks for all six subjects!");
+            alert("Please enter marks for " + subjects[i]);
             return;
 
         }
@@ -472,6 +661,8 @@ function addStudent() {
     }
 
 
+    // ADD NEW STUDENT
+
     if (editRoll === null) {
 
         if (students.some(s => s.roll === roll)) {
@@ -482,14 +673,18 @@ function addStudent() {
         }
 
         students.push({
-            roll,
-            name,
-            marks
+            roll: roll,
+            name: name,
+            marks: marks
         });
 
         alert("Student added successfully!");
 
-    } else {
+    }
+
+    // UPDATE STUDENT
+
+    else {
 
         if (roll !== editRoll &&
             students.some(s => s.roll === roll)) {
@@ -506,9 +701,9 @@ function addStudent() {
         if (index !== -1) {
 
             students[index] = {
-                roll,
-                name,
-                marks
+                roll: roll,
+                name: name,
+                marks: marks
             };
 
         }
@@ -532,7 +727,9 @@ function addStudent() {
 }
 
 
+// ==================================
 // CLEAR FORM
+// ==================================
 
 function clearForm() {
 
@@ -540,39 +737,32 @@ function clearForm() {
 
     document.getElementById("name").value = "";
 
-    for (let i = 0; i < 6; i++) {
+    subjects.forEach((_, index) => {
 
         document.getElementById(
-            "mark" + i
+            "mark" + index
         ).value = "";
 
-    }
+    });
+
+    editRoll = null;
+
+    document.getElementById(
+        "submitButton"
+    ).innerText = "Add Student";
 
 }
 
 
-// ESCAPE HTML
-
-function escapeHTML(value) {
-
-    return String(value).replace(/[&<>"']/g, char => ({
-        "&": "&amp;",
-        "<": "&lt;",
-        ">": "&gt;",
-        '"': "&quot;",
-        "'": "&#39;"
-    })[char]);
-
-}
-
-
+// ==================================
 // DISPLAY STUDENTS
+// ==================================
 
 function displayStudents() {
 
-    let table = document.getElementById("studentTable");
-
     let head = document.getElementById("tableHead");
+
+    let table = document.getElementById("studentTable");
 
     head.innerHTML = `
         <th>Roll Number</th>
@@ -588,7 +778,8 @@ function displayStudents() {
     });
 
     head.innerHTML += `
-        <th>Total / 600</th>
+        <th>Total</th>
+        <th>Average</th>
         <th>Percentage</th>
         <th>Grade</th>
         <th>Result</th>
@@ -598,79 +789,87 @@ function displayStudents() {
     table.innerHTML = "";
 
 
-    students.forEach(s => {
+    students.forEach(student => {
 
-        let total = getTotal(s.marks);
+        let total = getTotal(student.marks);
 
-        let percentage = getPercentage(s.marks);
+        let percentage = getPercentage(student.marks);
 
         table.innerHTML += `
+
             <tr>
 
-                <td>${escapeHTML(s.roll)}</td>
+                <td>${escapeHTML(student.roll)}</td>
 
-                <td>${escapeHTML(s.name)}</td>
+                <td>${escapeHTML(student.name)}</td>
 
-                ${s.marks.map(mark =>
+                ${student.marks.map(mark =>
                     `<td>${mark}</td>`
                 ).join("")}
 
                 <td>${total}</td>
 
+                <td>${getAverage(student.marks).toFixed(2)}</td>
+
                 <td>${percentage.toFixed(2)}%</td>
 
-                <td>${getGrade(s.marks)}</td>
+                <td>${getGrade(student.marks)}</td>
 
-                <td>${getResult(s.marks)}</td>
+                <td>${getResult(student.marks)}</td>
 
                 <td>
 
                     <button class="edit"
-                    onclick="editStudent('${s.roll}')">
-                    Edit
+                    onclick="editStudent('${student.roll}')">
+                        Edit
                     </button>
 
                     <button class="delete"
-                    onclick="deleteStudent('${s.roll}')">
-                    Delete
+                    onclick="deleteStudent('${student.roll}')">
+                        Delete
                     </button>
 
                 </td>
 
             </tr>
+
         `;
 
     });
 
 
-    let totalMarks = students.reduce(
+    let grandTotal = students.reduce(
         (sum, s) => sum + getTotal(s.marks),
         0
     );
 
     document.getElementById("total").innerText =
-        "Total Marks: " + totalMarks;
+        "Total Marks of All Students: " + grandTotal;
 
     document.getElementById("average").innerText =
         "Average Total Marks per Student: " +
         (students.length
-            ? (totalMarks / students.length).toFixed(2)
+            ? (grandTotal / students.length).toFixed(2)
             : 0);
 
     document.getElementById("count").innerText =
         "Total Students: " + students.length;
 
+    saveData();
+
 }
 
 
+// ==================================
 // SEARCH STUDENT
+// ==================================
 
 function searchStudent() {
 
     let roll = document.getElementById("searchRoll")
         .value.trim().toUpperCase();
 
-    if (!roll) {
+    if (roll === "") {
 
         alert("Enter a roll number!");
         return;
@@ -685,28 +884,37 @@ function searchStudent() {
 
     if (student) {
 
-        let subjectDetails = subjects.map(
-            (subject, i) => `
-                ${escapeHTML(subject)}: ${student.marks[i]}
-            `
-        ).join("<br>");
+        let details = subjects.map((subject, index) => {
+
+            return `
+                ${escapeHTML(subject)}:
+                ${student.marks[index]}
+            `;
+
+        }).join("<br>");
 
         result.innerHTML = `
+
             <b>Student Found!</b><br>
 
             Name: ${escapeHTML(student.name)}<br>
 
             Roll Number: ${escapeHTML(student.roll)}<br>
 
-            ${subjectDetails}<br>
+            ${details}<br>
 
-            Total Marks: ${getTotal(student.marks)} / 600<br>
+            Total: ${getTotal(student.marks)} /
+            ${subjects.length * 100}<br>
 
-            Percentage: ${getPercentage(student.marks).toFixed(2)}%<br>
+            Average: ${getAverage(student.marks).toFixed(2)}<br>
+
+            Percentage:
+            ${getPercentage(student.marks).toFixed(2)}%<br>
 
             Grade: ${getGrade(student.marks)}<br>
 
             Result: ${getResult(student.marks)}
+
         `;
 
     } else {
@@ -718,7 +926,9 @@ function searchStudent() {
 }
 
 
+// ==================================
 // EDIT STUDENT
+// ==================================
 
 function editStudent(roll) {
 
@@ -726,39 +936,39 @@ function editStudent(roll) {
         s => s.roll === roll
     );
 
-    if (student) {
+    if (!student) return;
 
-        document.getElementById("roll").value =
-            student.roll;
+    document.getElementById("roll").value =
+        student.roll;
 
-        document.getElementById("name").value =
-            student.name;
+    document.getElementById("name").value =
+        student.name;
 
-        for (let i = 0; i < 6; i++) {
-
-            document.getElementById(
-                "mark" + i
-            ).value = student.marks[i];
-
-        }
-
-        editRoll = roll;
+    subjects.forEach((_, index) => {
 
         document.getElementById(
-            "submitButton"
-        ).innerText = "Update Student";
+            "mark" + index
+        ).value = student.marks[index];
 
-        window.scrollTo({
-            top: 0,
-            behavior: "smooth"
-        });
+    });
 
-    }
+    editRoll = roll;
+
+    document.getElementById(
+        "submitButton"
+    ).innerText = "Update Student";
+
+    window.scrollTo({
+        top: 0,
+        behavior: "smooth"
+    });
 
 }
 
 
+// ==================================
 // DELETE STUDENT
+// ==================================
 
 function deleteStudent(roll) {
 
@@ -779,9 +989,11 @@ function deleteStudent(roll) {
 }
 
 
+// ==================================
 // INITIAL DISPLAY
+// ==================================
 
-displaySubjectInputs();
+displaySubjects();
 
 displayMarksInputs();
 
