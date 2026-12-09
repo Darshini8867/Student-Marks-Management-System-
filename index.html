@@ -277,11 +277,10 @@ students = students.map(s => {
     );
 
     return {
-        roll: s.roll,
-        name: s.name,
-        marks: marks
-    };
-
+    roll: String(s.roll),
+    name: s.name,
+    marks: marks
+};
 });
 
 
@@ -414,43 +413,32 @@ function addSubject() {
 // DELETE SUBJECT
 // ==================================
 
-function deleteSubject(index) {
-
-    if (subjects.length <= 1) {
-
-        alert("At least one subject is required!");
-        return;
-
-    }
+function deleteStudent(roll) {
 
     let confirmDelete = confirm(
-        "Are you sure you want to delete " +
-        subjects[index] +
-        "? Its marks will also be deleted for all students."
+        "Are you sure you want to delete this student?"
     );
 
     if (!confirmDelete) {
         return;
     }
 
-    subjects.splice(index, 1);
+    let oldLength = students.length;
 
-    students.forEach(student => {
-
-        student.marks.splice(index, 1);
-
+    students = students.filter(function(student) {
+        return String(student.roll) !== String(roll);
     });
 
-    saveData();
+    if (students.length === oldLength) {
+        alert("Student record not found!");
+        return;
+    }
 
-    displaySubjects();
-    displayMarksInputs();
+    saveData();
     displayStudents();
 
-    alert("Subject deleted successfully!");
-
+    alert("Student deleted successfully!");
 }
-
 
 // ==================================
 // SAVE / RENAME SUBJECTS
