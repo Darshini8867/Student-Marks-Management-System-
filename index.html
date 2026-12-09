@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -75,6 +76,7 @@
             width: 100%;
             border-collapse: collapse;
             background: white;
+            min-width: 850px;
         }
 
         th, td {
@@ -114,12 +116,19 @@
     <div class="card">
         <h2>Add Student Details</h2>
 
-       
         <input type="text" id="roll" placeholder="Enter Roll Number">
         <input type="text" id="name" placeholder="Enter Student Name">
-        <input type="number" id="marks" placeholder="Enter Marks (0-100)" min="0" max="100">
 
-        <button onclick="addStudent()">Add Student</button>
+        <h3>Enter Six Subject Marks</h3>
+
+        <input type="number" id="mark1" placeholder="Subject 1 Marks (0-100)" min="0" max="100">
+        <input type="number" id="mark2" placeholder="Subject 2 Marks (0-100)" min="0" max="100">
+        <input type="number" id="mark3" placeholder="Subject 3 Marks (0-100)" min="0" max="100">
+        <input type="number" id="mark4" placeholder="Subject 4 Marks (0-100)" min="0" max="100">
+        <input type="number" id="mark5" placeholder="Subject 5 Marks (0-100)" min="0" max="100">
+        <input type="number" id="mark6" placeholder="Subject 6 Marks (0-100)" min="0" max="100">
+
+        <button id="submitButton" onclick="addStudent()">Add Student</button>
     </div>
 
     <div class="card">
@@ -141,7 +150,14 @@
                     <tr>
                         <th>Roll Number</th>
                         <th>Name</th>
-                        <th>Marks</th>
+                        <th>Sub 1</th>
+                        <th>Sub 2</th>
+                        <th>Sub 3</th>
+                        <th>Sub 4</th>
+                        <th>Sub 5</th>
+                        <th>Sub 6</th>
+                        <th>Total / 600</th>
+                        <th>Percentage</th>
                         <th>Grade</th>
                         <th>Actions</th>
                     </tr>
@@ -169,18 +185,37 @@
 <script>
 
 let students = JSON.parse(localStorage.getItem("students") || "[]");
+
 let editRoll = null;
+
+// Support records saved by the previous one-subject version.
+students = students.map(s => ({
+    ...s,
+    marks: Array.isArray(s.marks)
+        ? s.marks
+        : [Number(s.marks) || 0, 0, 0, 0, 0, 0]
+}));
 
 function saveData() {
     localStorage.setItem("students", JSON.stringify(students));
 }
 
+function getTotal(marks) {
+    return marks.reduce((sum, mark) => sum + mark, 0);
+}
+
+function getPercentage(marks) {
+    return (getTotal(marks) / 600) * 100;
+}
+
 function getGrade(marks) {
-    if (marks >= 90) return "A+";
-    if (marks >= 80) return "A";
-    if (marks >= 70) return "B";
-    if (marks >= 60) return "C";
-    if (marks >= 50) return "D";
+    let percentage = getPercentage(marks);
+
+    if (percentage >= 90) return "A+";
+    if (percentage >= 80) return "A";
+    if (percentage >= 70) return "B";
+    if (percentage >= 60) return "C";
+    if (percentage >= 50) return "D";
     return "F";
 }
 
@@ -188,9 +223,28 @@ function addStudent() {
 
     let roll = document.getElementById("roll").value.trim().toUpperCase();
     let name = document.getElementById("name").value.trim();
-    let marksValue = document.getElementById("marks").value;
 
-    if (roll === "" || name === "" || marksValue === "") {
+    let marks = [];
+
+    for (let i = 1; i <= 6; i++) {
+        let value = document.getElementById("mark" + i).value;
+
+        if (value === "") {
+            alert("Please enter marks for all six subjects!");
+            return;
+        }
+
+        let mark = Number(value);
+
+        if (!Number.isFinite(mark) || mark < 0 || mark > 100) {
+            alert("Each subject mark must be between 0 and 100!");
+            return;
+        }
+
+        marks.push(mark);
+    }
+
+    if (roll === "" || name === "") {
         alert("Please fill all fields!");
         return;
     }
@@ -200,15 +254,7 @@ function addStudent() {
         return;
     }
 
-    let marks = Number(marksValue);
-
-    if (!Number.isFinite(marks) || marks < 0 || marks > 100) {
-        alert("Marks must be between 0 and 100!");
-        return;
-    }
-
-    
-   if (editRoll === null) {
+    if (editRoll === null) {
 
         if (students.some(s => s.roll === roll)) {
             alert("Roll number already exists!");
@@ -216,6 +262,7 @@ function addStudent() {
         }
 
         students.push({roll, name, marks});
+
         alert("Student added successfully!");
 
     } else {
@@ -233,34 +280,49 @@ function addStudent() {
         }
 
         editRoll = null;
-        document.querySelector(".card button").innerText = "Add Student";
+
+        document.getElementById("submitButton").innerText = "Add Student";
+
         alert("Student updated successfully!");
     }
 
     saveData();
     displayStudents();
+    clearForm();
+}
+
+function clearForm() {
 
     document.getElementById("roll").value = "";
     document.getElementById("name").value = "";
-    document.getElementById("marks").value = "";
+
+    for (let i = 1; i <= 6; i++) {
+        document.getElementById("mark" + i).value = "";
+    }
 }
 
 function displayStudents() {
 
     let table = document.getElementById("studentTable");
+
     table.innerHTML = "";
 
     students.forEach(s => {
 
+        let total = getTotal(s.marks);
+        let percentage = getPercentage(s.marks);
+
         table.innerHTML += `
             <tr>
-                <td>${s.roll}</td>
+                <td>${escapeHTML(s.roll)}</td>
                 <td>${escapeHTML(s.name)}</td>
-                <td>${s.marks}</td>
+                ${s.marks.map(m => `<td>${m}</td>`).join("")}
+                <td>${total}</td>
+                <td>${percentage.toFixed(2)}%</td>
                 <td>${getGrade(s.marks)}</td>
                 <td>
                     <button class="edit"
-                   onclick="editStudent('${s.roll}')">Edit</button>
+                    onclick="editStudent('${s.roll}')">Edit</button>
 
                     <button class="delete"
                     onclick="deleteStudent('${s.roll}')">Delete</button>
@@ -269,17 +331,21 @@ function displayStudents() {
         `;
     });
 
-    let total = students.reduce((sum, s) => sum + s.marks, 0);
+    let total = students.reduce(
+        (sum, s) => sum + getTotal(s.marks), 0
+    );
 
     document.getElementById("total").innerText =
         "Total Marks: " + total;
 
     document.getElementById("average").innerText =
-        "Average Marks: " +
+        "Average Marks per Student: " +
         (students.length ? (total / students.length).toFixed(2) : 0);
 
     document.getElementById("count").innerText =
         "Total Students: " + students.length;
+
+    saveData();
 }
 
 function escapeHTML(value) {
@@ -294,9 +360,10 @@ function escapeHTML(value) {
 
 function searchStudent() {
 
-    
-let roll = document.getElementById("searchRoll").value.trim().toUpperCase();
-   if (!roll) { 
+    let roll = document.getElementById("searchRoll")
+        .value.trim().toUpperCase();
+
+    if (!roll) {
         alert("Enter a roll number!");
         return;
     }
@@ -310,8 +377,15 @@ let roll = document.getElementById("searchRoll").value.trim().toUpperCase();
         result.innerHTML = `
             <b>Student Found!</b><br>
             Name: ${escapeHTML(student.name)}<br>
-            Roll Number: ${student.roll}<br>
-            Marks: ${student.marks}<br>
+            Roll Number: ${escapeHTML(student.roll)}<br>
+            Subject 1: ${student.marks[0]}<br>
+            Subject 2: ${student.marks[1]}<br>
+            Subject 3: ${student.marks[2]}<br>
+            Subject 4: ${student.marks[3]}<br>
+            Subject 5: ${student.marks[4]}<br>
+            Subject 6: ${student.marks[5]}<br>
+            Total Marks: ${getTotal(student.marks)} / 600<br>
+            Percentage: ${getPercentage(student.marks).toFixed(2)}%<br>
             Grade: ${getGrade(student.marks)}
         `;
 
@@ -328,11 +402,18 @@ function editStudent(roll) {
 
         document.getElementById("roll").value = student.roll;
         document.getElementById("name").value = student.name;
-        document.getElementById("marks").value = student.marks;
+
+        for (let i = 1; i <= 6; i++) {
+            document.getElementById("mark" + i).value =
+                student.marks[i - 1];
+        }
 
         editRoll = roll;
 
-        document.querySelector(".card button").innerText = "Update Student";
+        document.getElementById("submitButton").innerText =
+            "Update Student";
+
+        window.scrollTo({top: 0, behavior: "smooth"});
     }
 }
 
